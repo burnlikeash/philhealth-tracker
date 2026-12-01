@@ -1,0 +1,65 @@
+# MASTER CONTEXT: PhilHealth Claims Document Tracker
+
+## 1. Project Goal
+A lightweight internal web application to track PhilHealth claim documents from patient discharge through filing, transmittal, scanning, and final transmittal, preventing claims from exceeding PhilHealth's 60-calendar-day filing window. Includes login via username or email, in-app user creation, click-to-filter KPIs, column sorting, one-click stage advancement, MM/DD/YYYY date display, and automatic audit logging.
+
+## 2. Tech Stack & Environment
+- **Runtime:** PHP 8.4 (via XAMPP)
+- **Backend Framework:** Laravel 13.x
+- **Database:** MySQL (via XAMPP phpMyAdmin, DB name: `philhealth_tracker`)
+- **Frontend:** Blade Templates + Tailwind CSS CDN + HTML5 `<datalist>` combo-boxes
+- **Auth & User Management:** Session-based `AuthController` (accepts username `name` or `email` + active status check) + `UserController` (`/users`, `/users/create`)
+
+## 3. Database Schema & Key Variables
+### `users`
+- `id`, `name` (string, unique — used as username/display name), `email` (string, unique), `password` (hashed), `is_active` (boolean, default: true), `timestamps`
+
+### `departments`
+- `id`, `name` (string, unique) — Seeded: `OPD`, `ER`, `BUCAS` (expandable via `department_input` raw text)
+
+### `process_stages`
+- `id`, `name` (string, unique), `sort_order` (integer)
+- Seeded order: `For Filing` (1) -> `For Transmittal` (2) -> `For Scanning` (3) -> `Transmitted` (4)
+- Default new claim stage: `For Filing`
+
+### `claims`
+- `id`, `transaction_number` (string, unique), `first_name`, `middle_name` (nullable), `last_name`
+- `admission_date` (date, stored as `YYYY-MM-DD`, displayed as `MM/DD/YYYY`), `discharge_date` (date, stored as `YYYY-MM-DD`, displayed as `MM/DD/YYYY`)
+- `department_id` (FK -> `departments.id`), `process_stage_id` (FK -> `process_stages.id`)
+- `is_transmitted` (boolean, default: false — set automatically when stage is `Transmitted`)
+- `remarks` (nullable), `created_by` (FK -> `users.id`), `timestamps`
+
+### `claim_audit_logs`
+- `id`, `claim_id` (FK -> `claims.id`, cascadeOnDelete), `user_id` (FK -> `users.id`, nullOnDelete)
+- `action` (`created` | `updated`), `changes` (JSON: `{"Label": {"old": "...", "new": "..."}}`), `timestamps`
+
+## 4. Business Logic: Dynamic Urgency Accessors (`App\Models\Claim`)
+Computed via `$claim->days_elapsed` from `discharge_date` to today (unless `is_transmitted == true`):
+- `transmitted`: **Transmitted** (`is_transmitted === true`)
+- `1–15 days`: **On Track** (`on_track`)
+- `16–30 days`: **Normal** (`normal`)
+- `31–45 days`: **Attention** (`attention`)
+- `46–60 days`: **Urgent** (`urgent`)
+- `61+ days`: **Overdue** (`overdue`)
+
+## 5. Folder Structure & Key Actions
+- `app/Models/` -> `User.php`, `Claim.php`, `Department.php`, `ProcessStage.php`, `ClaimAuditLog.php`
+- `app/Observers/ClaimObserver.php` (Registered in `AppServiceProvider`; formats dates as `m/d/Y`)
+- `app/Http/Controllers/` -> `AuthController.php`, `UserController.php`, `DashboardController.php`, `ClaimController.php` (includes `advanceStage()` for `PATCH /claims/{claim}/advance-stage`)
+- `database/seeders/` -> `DatabaseSeeder.php`, `AdminUserSeeder.php`, `DepartmentSeeder.php`, `ProcessStageSeeder.php`
+- `resources/views/layouts/app.blade.php`
+- `resources/views/auth/login.blade.php`
+- `resources/views/users/` -> `index.blade.php`, `create.blade.php`
+- `resources/views/dashboard.blade.php` (KPI cards, click-to-filter, sortable columns, `Next Stage` action in Actions cell)
+- `resources/views/claims/` -> `_form.blade.php`, `create.blade.php`, `edit.blade.php`, `show.blade.php`
+- `resources/views/audit-logs/index.blade.php`
+
+## 6. Current Progress Status
+- [x] Module 1: Project Setup, Auth/User Routes & Migrations
+- [x] Module 2: Models, Seeders & Urgency Accessor
+- [x] Module 3: User Creation UI & Claims CRUD (Dropdown + Raw Input)
+- [x] Module 4: Dashboard KPIs, Click-to-Filter & Column Sorting
+- [x] Module 5: Audit Log Observer & History View
+- [x] Refinements: `AdminUserSeeder`, unique usernames + username/email login, `MM/DD/YYYY` date formatting, stage order (`For Filing -> For Transmittal -> For Scanning -> Transmitted`), and `Next Stage` quick action
+
+**CURRENT STEP:** Core system and requested refinements complete. Ready for optional next features (CSV export, user active/inactive toggle, or printable transmittal sheets).
