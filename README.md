@@ -1,35 +1,51 @@
 # PhilHealth Claims Document Tracker
 
-An internal web application built with **Laravel 13**, **PHP 8.4**, **MySQL 8.4**, and **Tailwind CSS** to track PhilHealth claim lifecycles (`For Filing` → `For Transmittal` → `For Scanning` → `Transmitted`), monitor the 60-day filing window, import Excel/CSV records, log field-level audit histories, and generate filtered reports for transmitted claims.
+An internal web application for tracking PhilHealth claim lifecycles (`For Filing` → `For Transmittal` → `For Scanning` → `Transmitted`), monitoring the 60-day filing window, importing Excel/CSV records, logging field-level audit histories, and generating filtered transmittal reports.
+
+**Tech Stack:** Laravel 13 • PHP 8.4 • MySQL 8.4 • Tailwind CSS • Docker
+
+---
+
+## Key Features
+
+- **Claim Lifecycle Tracking:** Move claims across `For Filing`, `For Transmittal`, `For Scanning`, and `Transmitted` stages.
+- **60-Day Filing Window Monitoring:** Track remaining filing days to help prevent late-filing denials.
+- **Excel/CSV Bulk Import:** Import claim records directly from spreadsheets, including `transmitted_at` dates.
+- **Field-Level Audit History:** Automatically record who changed what and when across every claim field.
+- **Transmitted Claim Reports:** Generate and filter reports specifically for transmitted claims.
 
 ---
 
 ## Prerequisites
 
-- **Docker Desktop** (installed and running)
-- Stop any local **XAMPP** (Apache/MySQL) services before starting the containers to avoid port conflicts.
+- **Docker Desktop** installed and running.
+- **Free Local Ports:** Stop any local **XAMPP** (Apache and MySQL) services before starting Docker to avoid conflicts on ports `8080` and `3306`.
 
 ---
 
 ## First-Time Setup (New Computer)
 
 ### 1. Copy the Project Files
-Copy the `philhealth-tracker` folder to the target machine (via Git or archive). Ensure the following files are present:
+Clone the repository or copy the `philhealth-tracker` folder to the target machine. Confirm these required files are present:
+
 - `compose.yaml`
 - `Dockerfile`
-- `docker/entrypoint.sh` *(must use Unix `LF` line endings)*
+- `docker/entrypoint.sh` *(must use Unix `LF` line endings, not Windows `CRLF`)*
 - `docker/nginx/default.conf`
 - `.env.example`
 
-*(You do not need to copy `vendor/` or `node_modules/`—Composer installs dependencies automatically during the Docker build.)*
+> **Note:** Skip `vendor/` and `node_modules/` when copying—Composer and asset dependencies are installed automatically during the Docker build.
 
 ### 2. Configure Environment Variables
 In the project root, copy `.env.example` to `.env`:
 
 ```bash
 cp .env.example .env
+```
 
-Confirm .env has the following database settings to match compose.yaml:
+Open `.env` and confirm these settings match `compose.yaml`:
+
+```env
 APP_NAME="PhilHealth Claims Tracker"
 APP_ENV=local
 APP_DEBUG=true
@@ -45,33 +61,42 @@ DB_PASSWORD=secret
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
-
----
+```
 
 ### 3. Build and Start the Containers
+Open **PowerShell** or **Terminal** inside the `philhealth-tracker` folder and run:
 
-Open PowerShell or Terminal inside the philhealth-tracker folder and run:
+```bash
 docker compose up -d --build
+```
 
-On first startup, the app container automatically:
+On first startup, the `app` container automatically:
+1. Waits for MySQL (`db:3306`) to become ready.
+2. Generates an `APP_KEY` if one is missing.
+3. Runs `php artisan migrate --force` and `php artisan db:seed --force`.
 
-1. Waits for MySQL (db:3306) to become ready.
+### 4. Open the Application & Log In
+Once the containers are running, open your browser and go to:
 
-2. Generates an APP_KEY if missing.
+👉 **[http://localhost:8080](http://localhost:8080)**
 
-3. Runs php artisan migrate --force and php artisan db:seed --force.
+Use the seeded administrator account to sign in:
+
+| Field | Value |
+| :--- | :--- |
+| **Username** | `admin` |
+| **Password** | `Admin123!` |
+
 
 ---
 
-### 4. Open the Application
+## Everyday Docker Commands
 
-Web App: http://localhost:8080
-
-Everyday Docker Commands:
-
-Start containers: docker compose up -d
-Stop containers (keeps database data): docker compose stop
-Check container status: docker compose ps
-View application logs: docker compose logs -f app
-Run an Artisan command: docker compose exec app php artisan migrate
-Reset database from scratch (deletes data): docker compose down -v && docker compose up -d --build
+| Task | Command |
+| :--- | :--- |
+| **Start containers** | `docker compose up -d` |
+| **Stop containers** *(keeps database data)* | `docker compose stop` |
+| **Check container status** | `docker compose ps` |
+| **View live application logs** | `docker compose logs -f app` |
+| **Run an Artisan command** | `docker compose exec app php artisan <command>` |
+| **Reset database from scratch** *(deletes all data)* | `docker compose down -v && docker compose up -d --build` |
