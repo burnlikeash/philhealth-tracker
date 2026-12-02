@@ -20,6 +20,7 @@ class Claim extends Model
         'department_id',
         'process_stage_id',
         'is_transmitted',
+        'transmitted_at',
         'remarks',
         'created_by',
     ];
@@ -30,6 +31,7 @@ class Claim extends Model
             'admission_date' => 'date',
             'discharge_date' => 'date',
             'is_transmitted' => 'boolean',
+            'transmitted_at' => 'date',
         ];
     }
 

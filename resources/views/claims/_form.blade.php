@@ -5,98 +5,99 @@
     $stageNames = $stages->pluck('name')->values();
 @endphp
 
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
     <div class="md:col-span-2">
-        <label class="block text-sm font-medium text-slate-700 mb-1">Transaction Number</label>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">Transaction Number</label>
         <input type="text" name="transaction_number"
                value="{{ old('transaction_number', $claim->transaction_number ?? '') }}" required
-               class="w-full rounded border-slate-300 border px-3 py-2 text-sm">
+               class="w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900">
     </div>
 
     <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">First Name</label>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">First Name</label>
         <input type="text" name="first_name"
                value="{{ old('first_name', $claim->first_name ?? '') }}" required
-               class="w-full rounded border-slate-300 border px-3 py-2 text-sm">
+               class="w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900">
     </div>
 
     <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Last Name</label>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">Last Name</label>
         <input type="text" name="last_name"
                value="{{ old('last_name', $claim->last_name ?? '') }}" required
-               class="w-full rounded border-slate-300 border px-3 py-2 text-sm">
+               class="w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900">
     </div>
 
     <div class="md:col-span-2">
-        <label class="block text-sm font-medium text-slate-700 mb-1">Middle Name (Optional)</label>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">Middle Name (Optional)</label>
         <input type="text" name="middle_name"
                value="{{ old('middle_name', $claim->middle_name ?? '') }}"
-               class="w-full rounded border-slate-300 border px-3 py-2 text-sm">
+               class="w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900">
     </div>
 
     <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Admission Date</label>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">Admission Date</label>
         <input type="date" name="admission_date"
                value="{{ old('admission_date', isset($claim) ? $claim->admission_date->format('Y-m-d') : '') }}" required
-               class="w-full rounded border-slate-300 border px-3 py-2 text-sm">
+               class="w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900">
         @if (isset($claim) && $claim->admission_date)
-            <p class="text-xs text-slate-400 mt-1">Current: {{ $claim->admission_date->format('m/d/Y') }}</p>
+            <p class="text-sm font-medium text-slate-700 mt-1.5">Saved date: {{ $claim->admission_date->format('m/d/Y') }}</p>
         @endif
     </div>
 
     <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Discharge Date</label>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">Discharge Date</label>
         <input type="date" name="discharge_date"
                value="{{ old('discharge_date', isset($claim) ? $claim->discharge_date->format('Y-m-d') : '') }}" required
-               class="w-full rounded border-slate-300 border px-3 py-2 text-sm">
+               class="w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900">
         @if (isset($claim) && $claim->discharge_date)
-            <p class="text-xs text-slate-400 mt-1">Current: {{ $claim->discharge_date->format('m/d/Y') }}</p>
+            <p class="text-sm font-medium text-slate-700 mt-1.5">Saved date: {{ $claim->discharge_date->format('m/d/Y') }}</p>
         @endif
     </div>
 
-    {{-- Department Combo-Box (Dropdown + Raw Input) --}}
+    {{-- Department Combo-Box --}}
     <div class="relative" data-combobox data-options='@json($deptNames)'>
-        <label class="block text-sm font-medium text-slate-700 mb-1">
-            Department <span class="text-xs text-slate-400">(click list or type new)</span>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">
+            Department <span class="text-sm font-normal text-slate-700">(pick from list or type new)</span>
         </label>
         <div class="flex">
             <input type="text" name="department_input" autocomplete="off"
-                   value="{{ $currentDept }}" placeholder="OPD, ER, BUCAS or custom" required
-                   class="w-full rounded-l border-slate-300 border px-3 py-2 text-sm"
+                   value="{{ $currentDept }}" placeholder="OPD, ER, BUCAS or type new" required
+                   class="w-full rounded-l-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900"
                    data-combobox-input>
-            <button type="button" data-combobox-toggle aria-label="Toggle departments"
-                    class="px-2.5 border border-l-0 border-slate-300 rounded-r bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs">
+            <button type="button" data-combobox-toggle aria-label="Show department list"
+                    class="px-4 border-2 border-l-0 border-slate-400 rounded-r-lg bg-slate-100 hover:bg-slate-200 text-slate-900 text-base font-bold">
                 ▼
             </button>
         </div>
         <div data-combobox-menu
-             class="hidden absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded shadow-md max-h-48 overflow-y-auto text-sm">
+             class="hidden absolute z-20 mt-1 w-full bg-white border-2 border-slate-400 rounded-lg shadow-lg max-h-56 overflow-y-auto text-base">
         </div>
     </div>
 
-    {{-- Process Stage Combo-Box (Dropdown + Raw Input) --}}
+    {{-- Process Stage Combo-Box --}}
     <div class="relative" data-combobox data-options='@json($stageNames)'>
-        <label class="block text-sm font-medium text-slate-700 mb-1">
-            Claim Process Stage <span class="text-xs text-slate-400">(click list or type new)</span>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">
+            Process Stage <span class="text-sm font-normal text-slate-700">(pick from list or type new)</span>
         </label>
         <div class="flex">
             <input type="text" name="process_stage_input" autocomplete="off"
                    value="{{ $currentStage }}" placeholder="For Filing, For Transmittal, For Scanning, Transmitted" required
-                   class="w-full rounded-l border-slate-300 border px-3 py-2 text-sm"
+                   class="w-full rounded-l-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900"
                    data-combobox-input>
-            <button type="button" data-combobox-toggle aria-label="Toggle process stages"
-                    class="px-2.5 border border-l-0 border-slate-300 rounded-r bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs">
+            <button type="button" data-combobox-toggle aria-label="Show process stage list"
+                    class="px-4 border-2 border-l-0 border-slate-400 rounded-r-lg bg-slate-100 hover:bg-slate-200 text-slate-900 text-base font-bold">
                 ▼
             </button>
         </div>
         <div data-combobox-menu
-             class="hidden absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded shadow-md max-h-48 overflow-y-auto text-sm">
+             class="hidden absolute z-20 mt-1 w-full bg-white border-2 border-slate-400 rounded-lg shadow-lg max-h-56 overflow-y-auto text-base">
         </div>
     </div>
 
     <div class="md:col-span-2">
-        <label class="block text-sm font-medium text-slate-700 mb-1">Remarks (Optional)</label>
-        <textarea name="remarks" rows="2" class="w-full rounded border-slate-300 border px-3 py-2 text-sm">{{ old('remarks', $claim->remarks ?? '') }}</textarea>
+        <label class="block text-base font-bold text-slate-900 mb-1.5">Remarks (Optional)</label>
+        <textarea name="remarks" rows="3"
+                  class="w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-base text-slate-900">{{ old('remarks', $claim->remarks ?? '') }}</textarea>
     </div>
 </div>
 
@@ -120,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
             listToShow.forEach((opt) => {
                 const item = document.createElement('button');
                 item.type = 'button';
-                item.className = 'w-full text-left px-3 py-2 hover:bg-blue-50 text-slate-800 block';
+                item.className = 'w-full text-left px-4 py-3 hover:bg-blue-100 text-slate-950 font-medium border-b border-slate-100 last:border-b-0 block';
                 item.textContent = opt;
                 item.addEventListener('mousedown', (e) => {
                     e.preventDefault();

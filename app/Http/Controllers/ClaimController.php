@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Claim;
 use App\Models\Department;
 use App\Models\ProcessStage;
+use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -43,6 +46,11 @@ class ClaimController extends Controller
 
         $department = $this->resolveDepartment($validated['department_input']);
         $stage = $this->resolveProcessStage($validated['process_stage_input']);
+        $isTransmitted = strcasecmp($stage->name, 'Transmitted') === 0;
+
+        if ($transmittedDate !== null && strcasecmp($stage->name, 'Transmitted') !== 0) {
+                $stage = $this->resolveProcessStage('Transmitted');
+        }
 
         Claim::create([
             'transaction_number' => trim($validated['transaction_number']),
@@ -53,7 +61,8 @@ class ClaimController extends Controller
             'discharge_date' => $validated['discharge_date'],
             'department_id' => $department->id,
             'process_stage_id' => $stage->id,
-            'is_transmitted' => strcasecmp($stage->name, 'Transmitted') === 0,
+            'is_transmitted' => $isTransmitted,
+            'transmitted_at' => $isTransmitted ? now()->toDateString() : null,
             'remarks' => $validated['remarks'] ?? null,
             'created_by' => Auth::id(),
         ]);
@@ -99,6 +108,7 @@ class ClaimController extends Controller
 
         $department = $this->resolveDepartment($validated['department_input']);
         $stage = $this->resolveProcessStage($validated['process_stage_input']);
+        $isTransmitted = strcasecmp($stage->name, 'Transmitted') === 0;
 
         $claim->update([
             'transaction_number' => trim($validated['transaction_number']),
@@ -109,7 +119,10 @@ class ClaimController extends Controller
             'discharge_date' => $validated['discharge_date'],
             'department_id' => $department->id,
             'process_stage_id' => $stage->id,
-            'is_transmitted' => strcasecmp($stage->name, 'Transmitted') === 0,
+            'is_transmitted' => $isTransmitted,
+            'transmitted_at' => $isTransmitted
+                ? ($claim->transmitted_at ?? now()->toDateString())
+                : null,
             'remarks' => $validated['remarks'] ?? null,
         ]);
 
@@ -165,10 +178,14 @@ class ClaimController extends Controller
 
         if ($currentIndex !== false && $currentIndex + 1 < $orderedStages->count()) {
             $nextStage = $orderedStages->get($currentIndex + 1);
+            $isTransmitted = strcasecmp($nextStage->name, 'Transmitted') === 0;
 
             $claim->update([
                 'process_stage_id' => $nextStage->id,
-                'is_transmitted' => strcasecmp($nextStage->name, 'Transmitted') === 0,
+                'is_transmitted' => $isTransmitted,
+                'transmitted_at' => $isTransmitted
+                    ? ($claim->transmitted_at ?? now()->toDateString())
+                    : null,
             ]);
 
             return back()->with('status', "Claim {$claim->transaction_number} moved to {$nextStage->name}.");
@@ -176,4 +193,154 @@ class ClaimController extends Controller
 
         return back()->with('status', "Claim {$claim->transaction_number} is already at the final stage.");
     }
+
+    public function showImportForm(): View
+    {
+        return view('claims.import');
+    }
+
+    public function import(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'excel_file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240'],
+        ]);
+
+        $filePath = $request->file('excel_file')->getRealPath();
+        $spreadsheet = IOFactory::load($filePath);
+        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+
+        if (count($rows) < 2) {
+            return back()->withErrors(['excel_file' => 'The uploaded file has no data rows below the header.']);
+        }
+
+        // Normalize header row (row 1)
+        $headers = array_map(fn ($h) => strtolower(trim((string) $h)), $rows[0]);
+        $colIndex = array_flip($headers);
+
+        $requiredCols = ['transaction_number', 'first_name', 'last_name', 'admission_date', 'discharge_date', 'department'];
+        foreach ($requiredCols as $col) {
+            if (! array_key_exists($col, $colIndex)) {
+                return back()->withErrors([
+                    'excel_file' => "Missing required column header: {$col}",
+                ]);
+            }
+        }
+
+        $importedCount = 0;
+        $skippedRows = [];
+
+        for ($i = 1; $i < count($rows); $i++) {
+            $row = $rows[$i];
+            $rowNum = $i + 1;
+
+            $txNumber = trim((string) ($row[$colIndex['transaction_number']] ?? ''));
+            $firstName = trim((string) ($row[$colIndex['first_name']] ?? ''));
+            $lastName = trim((string) ($row[$colIndex['last_name']] ?? ''));
+            $middleName = isset($colIndex['middle_name']) ? trim((string) ($row[$colIndex['middle_name']] ?? '')) : '';
+            $deptRaw = trim((string) ($row[$colIndex['department']] ?? ''));
+            $stageRaw = isset($colIndex['process_stage']) ? trim((string) ($row[$colIndex['process_stage']] ?? '')) : '';
+            $remarks = isset($colIndex['remarks']) ? trim((string) ($row[$colIndex['remarks']] ?? '')) : '';
+
+            $rawAdmission = $row[$colIndex['admission_date']] ?? null;
+            $rawDischarge = $row[$colIndex['discharge_date']] ?? null;
+
+            // Optional transmitted date column (supports either "transmitted_at" or "date_transmitted")
+            $transmittedCol = $colIndex['transmitted_at'] ?? ($colIndex['date_transmitted'] ?? null);
+            $rawTransmitted = $transmittedCol !== null ? ($row[$transmittedCol] ?? null) : null;
+
+            // Skip completely empty trailing rows
+            if ($txNumber === '' && $firstName === '' && $lastName === '' && $rawAdmission === null && $rawDischarge === null) {
+                continue;
+            }
+
+            if ($txNumber === '' || $firstName === '' || $lastName === '' || $deptRaw === '') {
+                $skippedRows[] = "Row {$rowNum}: Missing required text fields.";
+                continue;
+            }
+
+            if (Claim::where('transaction_number', $txNumber)->exists()) {
+                $skippedRows[] = "Row {$rowNum}: Duplicate transaction number ({$txNumber}).";
+                continue;
+            }
+
+            $admissionDate = $this->parseSpreadsheetDate($rawAdmission);
+            $dischargeDate = $this->parseSpreadsheetDate($rawDischarge);
+
+            if (! $admissionDate || ! $dischargeDate) {
+                $skippedRows[] = "Row {$rowNum}: Invalid admission or discharge date.";
+                continue;
+            }
+
+            if ($dischargeDate->lt($admissionDate)) {
+                $skippedRows[] = "Row {$rowNum}: Discharge date is earlier than admission date.";
+                continue;
+            }
+
+            $department = $this->resolveDepartment($deptRaw);
+            $stage = $this->resolveProcessStage($stageRaw !== '' ? $stageRaw : 'For Filing');
+
+            Claim::create([
+                'transaction_number' => $txNumber,
+                'first_name' => $firstName,
+                'middle_name' => $middleName !== '' ? $middleName : null,
+                'last_name' => $lastName,
+                'admission_date' => $admissionDate->format('Y-m-d'),
+                'discharge_date' => $dischargeDate->format('Y-m-d'),
+                'department_id' => $department->id,
+                'process_stage_id' => $stage->id,
+                'is_transmitted' => strcasecmp($stage->name, 'Transmitted') === 0,
+                'remarks' => $remarks !== '' ? $remarks : null,
+                'created_by' => Auth::id(),
+            ]);
+
+            $importedCount++;
+        }
+
+        $message = "Imported {$importedCount} claim(s).";
+        if (! empty($skippedRows)) {
+            return redirect()
+                ->route('claims.import.form')
+                ->with('status', $message)
+                ->with('skipped_rows', $skippedRows);
+        }
+
+        return redirect()
+            ->route('dashboard')
+            ->with('status', $message);
+    }
+
+    private function parseSpreadsheetDate(mixed $value): ?Carbon
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_numeric($value)) {
+            try {
+                return Carbon::instance(ExcelDate::excelToDateTimeObject((float) $value))->startOfDay();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        $str = trim((string) $value);
+
+        foreach (['m/d/Y', 'n/j/Y', 'Y-m-d', 'Y/m/d', 'm-d-Y'] as $format) {
+            try {
+                $parsed = Carbon::createFromFormat($format, $str);
+                if ($parsed !== false) {
+                    return $parsed->startOfDay();
+                }
+            } catch (\Throwable) {
+                // Try next format
+            }
+        }
+
+        try {
+            return Carbon::parse($str)->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
 }

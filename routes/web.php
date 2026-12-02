@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClaimController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\TransmittedReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -20,7 +21,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
 
+    Route::patch('/claims/{claim}/advance-stage', [ClaimController::class, 'advanceStage'])->name('claims.advance-stage');
+
+    Route::get('/claims/import', [ClaimController::class, 'showImportForm'])->name('claims.import.form');
+
+    Route::post('/claims/import', [ClaimController::class, 'import'])->name('claims.import.store');
+
     Route::resource('claims', ClaimController::class);
+
+    Route::get('/reports/transmitted', [TransmittedReportController::class, 'index'])
+    ->name('reports.transmitted');
 });
 
 Route::get('/audit-logs', function () {
@@ -30,5 +40,3 @@ Route::get('/audit-logs', function () {
 
         return view('audit-logs.index', compact('logs'));
 })->name('audit-logs.index');
-
-Route::patch('/claims/{claim}/advance-stage', [ClaimController::class, 'advanceStage'])->name('claims.advance-stage');
